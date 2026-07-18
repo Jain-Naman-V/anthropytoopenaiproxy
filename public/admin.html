@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>forge-proxy Admin</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0d1117; color: #e6edf3; min-height: 100vh; }
+header { background: #161b22; border-bottom: 1px solid #30363d; padding: 16px 24px; display: flex; align-items: center; gap: 12px; }
+header h1 { font-size: 18px; font-weight: 600; }
+header span { color: #8b949e; font-size: 13px; }
+.container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+.tabs { display: flex; gap: 0; border-bottom: 1px solid #30363d; margin-bottom: 24px; }
+.tab-btn { padding: 10px 20px; background: none; border: none; color: #8b949e; cursor: pointer; font-size: 14px; border-bottom: 2px solid transparent; transition: all .15s; }
+.tab-btn:hover { color: #e6edf3; }
+.tab-btn.active { color: #58a6ff; border-bottom-color: #58a6ff; }
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
+.card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+.card h2 { font-size: 15px; font-weight: 600; margin-bottom: 16px; color: #f0f6fc; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.form-row.three { grid-template-columns: 1fr 1fr 1fr; }
+.form-group { display: flex; flex-direction: column; gap: 4px; }
+.form-group label { font-size: 12px; color: #8b949e; font-weight: 500; }
+.form-group input, .form-group textarea, .form-group select { background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 8px 12px; color: #e6edf3; font-size: 13px; font-family: inherit; outline: none; transition: border-color .15s; }
+.form-group input:focus, .form-group textarea:focus, .form-group select:focus { border-color: #58a6ff; }
+.form-group textarea { resize: vertical; min-height: 60px; font-family: 'SF Mono', 'Monaco', monospace; font-size: 12px; }
+.form-group .hint { font-size: 11px; color: #484f58; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; padding: 8px 12px; color: #8b949e; font-weight: 500; border-bottom: 1px solid #30363d; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+td { padding: 10px 12px; border-bottom: 1px solid #21262d; vertical-align: middle; }
+tr:hover td { background: #0d1117; }
+.tag { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; background: #1f2937; color: #8b949e; margin: 1px; }
+.tag.model { background: #0d419d; color: #58a6ff; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 500; }
+.badge.on { background: #1b4721; color: #3fb950; }
+.badge.off { background: #3d2025; color: #f85149; }
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; font-size: 13px; font-weight: 500; border-radius: 6px; border: 1px solid #30363d; cursor: pointer; transition: all .15s; background: #21262d; color: #e6edf3; text-decoration: none; }
+.btn:hover { background: #30363d; }
+.btn.danger { border-color: #f85149; color: #f85149; }
+.btn.danger:hover { background: #3d2025; }
+.btn.primary { background: #238636; border-color: #238636; color: #fff; }
+.btn.primary:hover { background: #2ea043; }
+.btn.success { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+.btn.success:hover { background: #388bfd; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn-sm { padding: 4px 10px; font-size: 12px; }
+.mapping-row { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px; align-items: end; padding: 12px; background: #0d1117; border: 1px solid #21262d; border-radius: 6px; margin-bottom: 8px; }
+.mapping-row .form-group { gap: 2px; }
+.save-bar { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 0; border-top: 1px solid #30363d; margin-top: 16px; }
+.toast { position: fixed; bottom: 24px; right: 24px; padding: 12px 20px; border-radius: 8px; font-size: 13px; font-weight: 500; z-index: 1000; opacity: 0; transform: translateY(10px); transition: all .3s; }
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast.success { background: #238636; color: #fff; }
+.toast.error { background: #da3633; color: #fff; }
+.toast.info { background: #1f6feb; color: #fff; }
+.empty { text-align: center; padding: 40px 20px; color: #484f58; font-size: 14px; }
+.empty p { margin-top: 8px; }
+.spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #30363d; border-top-color: #58a6ff; border-radius: 50%; animation: spin .6s linear infinite; vertical-align: middle; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+.group-title { font-size: 13px; color: #8b949e; padding: 16px 0 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>⚙ forge-proxy</h1>
+  <span>Admin Panel</span>
+</header>
+<div class="container">
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="providers">Providers</button>
+    <button class="tab-btn" data-tab="mappings">Model Mappings</button>
+  </div>
+
+  <!-- TAB 1: PROVIDERS -->
+  <div class="tab-pane active" id="tab-providers">
+    <div class="card">
+      <h2>Add Provider</h2>
+      <div class="form-row three">
+        <div class="form-group">
+          <label>Provider ID</label>
+          <input id="new-provider-id" placeholder="e.g. openai, groq, anthropic">
+          <span class="hint">Lowercase, no spaces. Used as key in config.</span>
+        </div>
+        <div class="form-group">
+          <label>Base URL</label>
+          <input id="new-provider-url" placeholder="https://api.openai.com/v1">
+        </div>
+        <div class="form-group">
+          <label>API Key</label>
+          <input id="new-provider-key" type="password" placeholder="sk-...">
+          <span class="hint">Stored in .env, not in config JSON.</span>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Model IDs <span class="hint">(one per line)</span></label>
+          <textarea id="new-provider-models" rows="3" placeholder="gpt-4o&#10;gpt-4o-mini&#10;gpt-4-turbo"></textarea>
+        </div>
+      </div>
+      <div class="toolbar">
+        <button class="btn primary" onclick="addProvider()">+ Add Provider</button>
+        <button class="btn" onclick="testConnection()" id="test-btn">Test Connection</button>
+        <span id="test-result" style="font-size:13px"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Configured Providers</h2>
+      <div id="providers-list"><div class="empty"><p>No providers configured</p></div></div>
+    </div>
+
+    <div class="card" id="opencode-card">
+      <h2>OpenCode Auto-Import</h2>
+      <p style="color:#8b949e;font-size:13px;margin-bottom:12px">
+        These providers are imported from <code style="background:#0d1117;padding:2px 6px;border-radius:4px">~/.config/opencode/opencode.json</code>.
+        API keys go in <code style="background:#0d1117;padding:2px 6px;border-radius:4px">.env</code>.
+      </p>
+      <table>
+        <thead><tr><th>Provider</th><th>Base URL</th><th>Models</th><th>API Key Env</th></tr></thead>
+        <tbody id="opencode-table"><tr><td colspan="4" class="empty">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 2: MODEL MAPPINGS -->
+  <div class="tab-pane" id="tab-mappings">
+    <div class="card">
+      <h2>Model Name Mappings</h2>
+      <p style="color:#8b949e;font-size:13px;margin-bottom:16px">
+        Map Claude Desktop model IDs → provider/model. The name must start with <code style="background:#0d1117;padding:2px 6px;border-radius:4px">claude-</code> or <code style="background:#0d1117;padding:2px 6px;border-radius:4px">anthropic/</code> and be unique.
+      </p>
+      <div id="mappings-container"></div>
+      <div class="toolbar">
+        <button class="btn" onclick="addMappingRow()">+ Add Mapping</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="save-bar">
+    <span id="save-status" style="font-size:13px;color:#8b949e;flex:1;align-self:center"></span>
+    <button class="btn" onclick="loadConfig()">↻ Reload</button>
+    <button class="btn success" onclick="saveConfig()">💾 Save Config</button>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+let config = { providers: {}, models: {} };
+let mergedModels = {};
+let openCodeProviders = {};
+let hasKeys = {};
+let providersCache = {};
+
+async function api(method, path, body) {
+  const opts = { method, headers: {} };
+  if (body) { opts.headers['content-type'] = 'application/json'; opts.body = JSON.stringify(body); }
+  const r = await fetch(path, opts);
+  if (path === '/api/test-provider') return r;
+  if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+  return r.json();
+}
+
+function toast(msg, type = 'info') {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.className = `toast ${type} show`;
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+async function loadConfig() {
+  try {
+    const data = await api('GET', '/api/config');
+    config = data.config || { providers: {}, models: {} };
+    mergedModels = data.mergedModels || {};
+    openCodeProviders = data.openCodeProviders || {};
+    hasKeys = data.hasKeys || {};
+    renderProviders();
+    renderOpenCode();
+    renderMappings();
+    document.getElementById('save-status').textContent = 'Loaded';
+  } catch (e) { toast('Failed to load config: ' + e.message, 'error'); }
+}
+
+// ── PROVIDERS ──
+
+function renderProviders() {
+  const el = document.getElementById('providers-list');
+  const entries = Object.entries(config.providers || {});
+  if (!entries.length) {
+    el.innerHTML = '<div class="empty"><p>No providers configured yet</p></div>';
+    return;
+  }
+  el.innerHTML = `<table><thead><tr><th>Provider ID</th><th>Base URL</th><th>Models</th><th>Key</th><th></th></tr></thead><tbody>
+    ${entries.map(([id, p]) => {
+      const hasKey = hasKeys[id];
+      return `<tr>
+      <td><strong>${esc(id)}</strong></td>
+      <td style="font-size:12px;color:#8b949e">${esc(p.baseURL || '-')}</td>
+      <td>${Object.keys(p.models || {}).map(m => `<span class="tag model">${esc(m)}</span>`).join('') || '<span style="color:#484f58">none</span>'}</td>
+      <td><span class="badge ${hasKey ? 'on' : 'off'}" id="key-badge-${esc(id)}" style="cursor:pointer" onclick="setApiKey('${esc(id)}')">${hasKey ? '✓ set' : '✗ missing'}</span></td>
+      <td><button class="btn btn-sm danger" onclick="deleteProvider('${esc(id)}')">✕</button></td>
+    </tr>`;
+    }).join('')}
+  </tbody></table>`;
+}
+
+async function setApiKey(id) {
+  const p = config.providers[id];
+  if (!p) return;
+  const envName = p.apiKeyEnv || `${id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_API_KEY`;
+  const current = providersCache[id]?.apiKey || '';
+  const key = prompt(`Enter API key for "${id}" (stored in .env as ${envName}):`, current);
+  if (key === null) return;
+  if (!providersCache[id]) providersCache[id] = { baseURL: p.baseURL, apiKey: '', models: Object.keys(p.models || {}) };
+  providersCache[id].apiKey = key;
+  // persist immediately to .env
+  try {
+    await api('PUT', '/api/config', { config: config, envKeys: { [envName]: key } });
+    hasKeys[id] = !!key;
+  } catch (e) { /* will be saved on full save */ }
+  toast(key ? `API key set for "${id}"` : `API key cleared for "${id}"`, key ? 'success' : 'info');
+  renderProviders();
+}
+
+function renderOpenCode() {
+  const el = document.getElementById('opencode-table');
+  const entries = Object.entries(openCodeProviders);
+  if (!entries.length) { el.innerHTML = '<tr><td colspan="4" class="empty">None imported</td></tr>'; return; }
+  el.innerHTML = entries.map(([id, p]) => `<tr>
+    <td><strong>${esc(id)}</strong></td>
+    <td style="font-size:12px;color:#8b949e">${esc(p.baseURL || '-')}</td>
+    <td>${Object.keys(p.models || {}).map(m => `<span class="tag model">${esc(m)}</span>`).join('')}</td>
+    <td style="font-size:12px;color:#8b949e">${esc(p.apiKeyEnv || '-')}</td>
+  </tr>`).join('');
+}
+
+async function addProvider() {
+  const id = document.getElementById('new-provider-id').value.trim();
+  const url = document.getElementById('new-provider-url').value.trim();
+  const key = document.getElementById('new-provider-key').value.trim();
+  const modelsText = document.getElementById('new-provider-models').value.trim();
+
+  if (!id) return toast('Provider ID is required', 'error');
+  if (!url) return toast('Base URL is required', 'error');
+  const models = modelsText ? Object.fromEntries(modelsText.split('\n').map(s => s.trim()).filter(Boolean).map(m => [m, {}])) : {};
+
+  if (!config.providers) config.providers = {};
+  if (config.providers[id]) return toast(`Provider "${id}" already exists`, 'error');
+  if (openCodeProviders[id]) return toast(`Provider "${id}" is imported from OpenCode. Override it in custom.json instead.`, 'error');
+
+  config.providers[id] = { baseURL: url, apiKeyEnv: `${id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_API_KEY`, models };
+  providersCache[id] = { baseURL: url, apiKey: key, models: Object.keys(models) };
+
+  document.getElementById('new-provider-id').value = '';
+  document.getElementById('new-provider-url').value = '';
+  document.getElementById('new-provider-key').value = '';
+  document.getElementById('new-provider-models').value = '';
+  renderProviders();
+  renderMappings();
+  toast(`Provider "${id}" added`, 'success');
+}
+
+function deleteProvider(id) {
+  delete config.providers[id];
+  // also remove any mappings using this provider
+  if (config.models) {
+    for (const [name, m] of Object.entries(config.models)) {
+      if (m.provider === id) delete config.models[name];
+    }
+  }
+  renderProviders();
+  renderMappings();
+  toast(`Provider "${id}" removed`, 'info');
+}
+
+async function testConnection() {
+  const id = document.getElementById('new-provider-id').value.trim();
+  const url = document.getElementById('new-provider-url').value.trim();
+  const key = document.getElementById('new-provider-key').value.trim();
+  const el = document.getElementById('test-result');
+  const btn = document.getElementById('test-btn');
+
+  if (!url) return toast('Enter a base URL to test', 'error');
+  btn.disabled = true; el.innerHTML = '<span class="spinner"></span> testing...';
+
+  try {
+    const r = await api('POST', '/api/test-provider', { baseURL: url, apiKey: key });
+    const data = await r.json();
+    if (r.ok) {
+      el.innerHTML = `<span style="color:#3fb950">✓ ${data.models || 'Connected'} (${data.status || 'ok'})</span>`;
+      if (data.modelsList && data.modelsList.length) {
+        document.getElementById('new-provider-models').value = data.modelsList.join('\n');
+        toast(`Found ${data.modelsList.length} models`, 'success');
+      } else {
+        toast('Connection successful', 'success');
+      }
+    } else {
+      el.innerHTML = `<span style="color:#f85149">✕ ${data.error || r.statusText}</span>`;
+    }
+  } catch (e) {
+    el.innerHTML = `<span style="color:#f85149">✕ ${e.message}</span>`;
+  }
+  btn.disabled = false;
+}
+
+// ── MODEL MAPPINGS ──
+
+function getAllProviders() {
+  const all = { ...openCodeProviders, ...(config.providers || {}) };
+  for (const [id, p] of Object.entries(all)) {
+    if (!providersCache[id]) providersCache[id] = { baseURL: p.baseURL, apiKey: '', models: Object.keys(p.models || {}) };
+  }
+  return all;
+}
+
+function getModelsForProvider(providerId) {
+  const all = getAllProviders();
+  const p = all[providerId];
+  if (!p) return [];
+  return Object.keys(p.models || {});
+}
+
+function renderMappings() {
+  const el = document.getElementById('mappings-container');
+  const all = getAllProviders();
+  const providerIds = Object.keys(all);
+  const customKeys = new Set(Object.keys(config.models || {}));
+  const display = Object.fromEntries(
+    Object.entries(mergedModels || {}).filter(([_, v]) => !v._delete && !v._deleted)
+  );
+
+  if (!providerIds.length) {
+    el.innerHTML = '<div class="empty"><p>Add a provider first</p></div>';
+    return;
+  }
+
+  const entries = Object.entries(display);
+  if (!entries.length) {
+    el.innerHTML = '<div class="empty"><p>No model mappings. Click "+ Add Mapping" to create one.</p></div>';
+    return;
+  }
+
+  el.innerHTML = entries.map(([name, m]) => {
+    const isCustom = customKeys.has(name);
+    return buildMappingRow(name, m, providerIds, isCustom);
+  }).join('');
+  attachMappingEvents(providerIds);
+}
+
+function buildMappingRow(name, m, providerIds, isCustom) {
+  const models = getModelsForProvider(m.provider);
+  const editable = isCustom !== false;
+  const readOnlyAttr = editable ? '' : ' disabled';
+  return `<div class="mapping-row" data-name="${esc(name)}" data-editable="${editable}">
+    <div class="form-group">
+      <label>Provider ${!editable ? '<span class="hint">(default)</span>' : ''}</label>
+      <select class="map-provider"${readOnlyAttr}>${providerIds.map(id => `<option value="${esc(id)}" ${id === m.provider ? 'selected' : ''}>${esc(id)}</option>`).join('')}</select>
+    </div>
+    <div class="form-group">
+      <label>Model</label>
+      <select class="map-model"${readOnlyAttr}>${models.map(mid => `<option value="${esc(mid)}" ${mid === m.upstreamModel ? 'selected' : ''}>${esc(mid)}</option>`).join('')}</select>
+    </div>
+    <div class="form-group">
+      <label>Claude Model ID ${!editable ? '<span class="hint">(default)</span>' : ''}</label>
+      <input class="map-name" value="${esc(name)}" placeholder="claude-sonnet-xxx"${readOnlyAttr}>
+      <span class="hint map-error" style="color:#f85149;display:none"></span>
+    </div>
+    ${editable
+      ? `<button class="btn btn-sm danger" onclick="deleteMapping('${esc(name)}')">✕</button>`
+      : `<button class="btn btn-sm danger" onclick="deleteDefaultMapping('${esc(name)}')" title="Hide this default mapping">✕</button><span style="font-size:11px;color:#484f58;align-self:center;margin-left:4px">default</span>`}
+  </div>`;
+}
+
+function attachMappingEvents(providerIds) {
+  document.querySelectorAll('.mapping-row').forEach(row => {
+    const provSel = row.querySelector('.map-provider');
+    const modelSel = row.querySelector('.map-model');
+    const nameInput = row.querySelector('.map-name');
+    const errEl = row.querySelector('.map-error');
+
+    provSel.addEventListener('change', () => {
+      const models = getModelsForProvider(provSel.value);
+      modelSel.innerHTML = models.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+    });
+
+    nameInput.addEventListener('input', () => {
+      const val = nameInput.value.trim();
+      const oldName = row.dataset.name;
+      const errors = [];
+      if (!val.startsWith('claude-') && !val.startsWith('anthropic/')) errors.push('Must start with claude- or anthropic/');
+      if (val && val !== oldName) {
+        const others = Object.keys(config.models || {}).filter(k => k !== oldName);
+        if (others.includes(val)) errors.push('Must be unique');
+      }
+      if (errors.length) {
+        errEl.textContent = errors.join('; '); errEl.style.display = 'block'; nameInput.style.borderColor = '#f85149';
+      } else {
+        errEl.style.display = 'none'; nameInput.style.borderColor = '';
+      }
+    });
+  });
+}
+
+function addMappingRow() {
+  const all = getAllProviders();
+  const providerIds = Object.keys(all);
+  if (!providerIds.length) return toast('Add a provider first', 'error');
+
+  const firstProvider = providerIds[0];
+  const firstModels = getModelsForProvider(firstProvider);
+  const name = `claude-${firstProvider}`;
+  const uniqName = name;
+  let counter = 1;
+  let finalName = uniqName;
+  while (config.models && config.models[finalName]) finalName = `${name}-${counter++}`;
+
+  if (!config.models) config.models = {};
+  config.models[finalName] = { provider: firstProvider, upstreamModel: firstModels[0] || '' };
+  mergedModels[finalName] = config.models[finalName];
+  renderMappings();
+  toast(`Mapping "${finalName}" added`, 'success');
+}
+
+function deleteMapping(name) {
+  if (config.models) delete config.models[name];
+  delete mergedModels[name];
+  renderMappings();
+  toast(`Mapping "${name}" removed`, 'info');
+}
+
+function deleteDefaultMapping(name) {
+  if (!config.models) config.models = {};
+  config.models[name] = { _delete: true };
+  delete mergedModels[name];
+  renderMappings();
+  toast(`Default mapping "${name}" hidden. Save to persist.`, 'info');
+}
+
+// ── SAVE ──
+
+async function saveConfig() {
+  // collect current mapping values from DOM (editable rows only)
+  document.querySelectorAll('.mapping-row[data-editable="true"]').forEach(row => {
+    const oldName = row.dataset.name;
+    const provider = row.querySelector('.map-provider').value;
+    const model = row.querySelector('.map-model').value;
+    const name = row.querySelector('.map-name').value.trim();
+    if (oldName !== name) {
+      delete config.models[oldName];
+      delete mergedModels[oldName];
+      row.dataset.name = name;
+    }
+    if (name) {
+      const entry = { provider, upstreamModel: model };
+      config.models[name] = entry;
+      mergedModels[name] = entry;
+    }
+  });
+
+  // validate
+  const names = Object.keys(config.models || {});
+  const dupes = names.filter((n, i) => names.indexOf(n) !== i);
+  if (dupes.length) return toast(`Duplicate model IDs: ${dupes.join(', ')}`, 'error');
+
+  const invalid = names.filter(n => !n.startsWith('claude-') && !n.startsWith('anthropic/'));
+  if (invalid.length) return toast(`Invalid names (must start with claude- or anthropic/): ${invalid.join(', ')}`, 'error');
+
+  // collect API keys for .env
+  const envKeys = {};
+  for (const [id, p] of Object.entries(config.providers || {})) {
+    const cached = providersCache[id];
+    if (cached && cached.apiKey) {
+      const envName = p.apiKeyEnv || `${id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_API_KEY`;
+      envKeys[envName] = cached.apiKey;
+    }
+  }
+
+  try {
+    const statusEl = document.getElementById('save-status');
+    statusEl.innerHTML = '<span class="spinner"></span> saving...';
+    const r = await api('PUT', '/api/config', { config, envKeys });
+    statusEl.textContent = 'Saved ✓';
+    if (r.hasKeys) hasKeys = r.hasKeys;
+    renderProviders();
+    toast('Config saved and applied live!', 'success');
+  } catch (e) { toast('Save failed: ' + e.message, 'error'); }
+}
+
+function esc(s) { if (typeof s !== 'string') return s; return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ── INIT ──
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+loadConfig();
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "forge-proxy",
+  "version": "1.0.0",
+  "description": "Anthropic→OpenAI proxy for Claude Desktop with multi-provider support",
+  "main": "src/proxy.js",
+  "scripts": {
+    "start": "node src/proxy.js",
+    "stop": "bash scripts/stop.sh",
+    "status": "bash scripts/status.sh"
+  },
+  "engines": { "node": ">=16" }
+}

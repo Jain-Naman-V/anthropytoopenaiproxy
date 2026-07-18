@@ -1,0 +1,5 @@
+.env
+config/custom.json
+node_modules/
+tmp/
+*.log
