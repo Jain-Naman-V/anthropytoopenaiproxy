@@ -27,7 +27,7 @@ function defaultModel() {
     || process.env.LLM_PROXY_DEFAULT_MODEL
     || config.defaultModel
     || openCodeConfig.model
-    || 'gpt-4o-mini';
+    || null;
 }
 
 function smallModel() {
@@ -39,11 +39,19 @@ function smallModel() {
 }
 
 function configuredProviders() {
-  const providers = { ...(config.providers || {}) };
+  const rawProviders = config.providers || {};
+  const providers = { ...rawProviders };
+
+  for (const id of Object.keys(providers)) {
+    if (providers[id]?._exclude || providers[id]?._deleted) {
+      delete providers[id];
+    }
+  }
 
   if (config.includeOpenCode !== false) {
     for (const [providerId, provider] of Object.entries(openCodeConfig.provider || {})) {
       if (providers[providerId]) continue;
+      if (rawProviders[providerId]?._exclude || rawProviders[providerId]?._deleted) continue;
       providers[providerId] = {
         baseURL: provider.options?.baseURL,
         apiKeyEnv: `${providerEnvName(providerId)}_API_KEY`,

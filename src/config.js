@@ -36,4 +36,4 @@ function reloadConfig() {
   return config;
 }
 
-module.exports = { config, reloadConfig, customConfigPath: CUSTOM_CONFIG_PATH, openCodeConfig, OPENCODE_CONFIG_PATH };
+module.exports = { config, defaultConfig, reloadConfig, customConfigPath: CUSTOM_CONFIG_PATH, openCodeConfig, OPENCODE_CONFIG_PATH };

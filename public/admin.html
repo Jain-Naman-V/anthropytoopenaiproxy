@@ -111,17 +111,7 @@ tr:hover td { background: #0d1117; }
       <div id="providers-list"><div class="empty"><p>No providers configured</p></div></div>
     </div>
 
-    <div class="card" id="opencode-card">
-      <h2>OpenCode Auto-Import</h2>
-      <p style="color:#8b949e;font-size:13px;margin-bottom:12px">
-        These providers are imported from <code style="background:#0d1117;padding:2px 6px;border-radius:4px">~/.config/opencode/opencode.json</code>.
-        API keys go in <code style="background:#0d1117;padding:2px 6px;border-radius:4px">.env</code>.
-      </p>
-      <table>
-        <thead><tr><th>Provider</th><th>Base URL</th><th>Models</th><th>API Key Env</th></tr></thead>
-        <tbody id="opencode-table"><tr><td colspan="4" class="empty">Loading...</td></tr></tbody>
-      </table>
-    </div>
+
   </div>
 
   <!-- TAB 2: MODEL MAPPINGS -->
@@ -130,6 +120,7 @@ tr:hover td { background: #0d1117; }
       <h2>Model Name Mappings</h2>
       <p style="color:#8b949e;font-size:13px;margin-bottom:16px">
         Map Claude Desktop model IDs → provider/model. The name must start with <code style="background:#0d1117;padding:2px 6px;border-radius:4px">claude-</code> or <code style="background:#0d1117;padding:2px 6px;border-radius:4px">anthropic/</code> and be unique.
+        Use <strong>Hard Delete</strong> to permanently remove a mapping (saved to disk immediately).
       </p>
       <div id="mappings-container"></div>
       <div class="toolbar">
@@ -150,9 +141,10 @@ tr:hover td { background: #0d1117; }
 <script>
 let config = { providers: {}, models: {} };
 let mergedModels = {};
-let openCodeProviders = {};
+let allProviders = {};
 let hasKeys = {};
 let providersCache = {};
+let providerEdits = {};
 
 async function api(method, path, body) {
   const opts = { method, headers: {} };
@@ -174,10 +166,10 @@ async function loadConfig() {
     const data = await api('GET', '/api/config');
     config = data.config || { providers: {}, models: {} };
     mergedModels = data.mergedModels || {};
-    openCodeProviders = data.openCodeProviders || {};
+    allProviders = data.allProviders || {};
     hasKeys = data.hasKeys || {};
+    providerEdits = {};
     renderProviders();
-    renderOpenCode();
     renderMappings();
     document.getElementById('save-status').textContent = 'Loaded';
   } catch (e) { toast('Failed to load config: ' + e.message, 'error'); }
@@ -185,29 +177,56 @@ async function loadConfig() {
 
 // ── PROVIDERS ──
 
+function originLabel(origin) {
+  if (origin === 'opencode') return '<span class="badge" style="background:#1f2937;color:#8b949e">auto</span>';
+  if (origin === 'default') return '<span class="badge" style="background:#0d419d;color:#58a6ff">default</span>';
+  return '<span class="badge" style="background:#1b4721;color:#3fb950">custom</span>';
+}
+
 function renderProviders() {
   const el = document.getElementById('providers-list');
-  const entries = Object.entries(config.providers || {});
+  const entries = Object.entries(allProviders);
   if (!entries.length) {
-    el.innerHTML = '<div class="empty"><p>No providers configured yet</p></div>';
+    el.innerHTML = '<div class="empty"><p>No providers available</p></div>';
     return;
   }
-  el.innerHTML = `<table><thead><tr><th>Provider ID</th><th>Base URL</th><th>Models</th><th>Key</th><th></th></tr></thead><tbody>
+  el.innerHTML = `<table><thead><tr><th>Provider</th><th>Base URL</th><th>Models</th><th>Key</th><th></th></tr></thead><tbody>
     ${entries.map(([id, p]) => {
       const hasKey = hasKeys[id];
+      const edit = providerEdits[id] || {};
+      const displayURL = edit.baseURL !== undefined ? edit.baseURL : (p.baseURL || '');
+      const displayModels = edit.models !== undefined ? edit.models : Object.keys(p.models || {});
       return `<tr>
-      <td><strong>${esc(id)}</strong></td>
-      <td style="font-size:12px;color:#8b949e">${esc(p.baseURL || '-')}</td>
-      <td>${Object.keys(p.models || {}).map(m => `<span class="tag model">${esc(m)}</span>`).join('') || '<span style="color:#484f58">none</span>'}</td>
-      <td><span class="badge ${hasKey ? 'on' : 'off'}" id="key-badge-${esc(id)}" style="cursor:pointer" onclick="setApiKey('${esc(id)}')">${hasKey ? '✓ set' : '✗ missing'}</span></td>
-      <td><button class="btn btn-sm danger" onclick="deleteProvider('${esc(id)}')">✕</button></td>
+      <td><strong>${esc(id)}</strong> ${originLabel(p._origin)}</td>
+      <td><input class="provider-url" data-id="${esc(id)}" value="${esc(displayURL)}" style="background:#0d1117;border:1px solid #30363d;border-radius:4px;padding:4px 8px;color:#e6edf3;font-size:12px;width:100%;min-width:200px"></td>
+      <td><textarea class="provider-models" data-id="${esc(id)}" rows="2" style="background:#0d1117;border:1px solid #30363d;border-radius:4px;padding:4px 8px;color:#e6edf3;font-size:11px;width:100%;min-width:120px;resize:vertical;font-family:monospace">${esc(displayModels.join('\n'))}</textarea></td>
+      <td style="white-space:nowrap"><span class="badge ${hasKey ? 'on' : 'off'}" style="cursor:pointer" onclick="setApiKey('${esc(id)}')">${hasKey ? '✓ set' : '✗ missing'}</span></td>
+      <td style="white-space:nowrap">
+        <button class="btn btn-sm danger" onclick="deleteProvider('${esc(id)}','${esc(p._origin)}')" title="Remove this provider">✕</button>
+      </td>
     </tr>`;
     }).join('')}
   </tbody></table>`;
+  // attach change listeners
+  document.querySelectorAll('.provider-url').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const id = inp.dataset.id;
+      if (!providerEdits[id]) providerEdits[id] = {};
+      providerEdits[id].baseURL = inp.value.trim();
+    });
+  });
+  document.querySelectorAll('.provider-models').forEach(ta => {
+    ta.addEventListener('input', () => {
+      const id = ta.dataset.id;
+      if (!providerEdits[id]) providerEdits[id] = {};
+      const models = ta.value.split('\n').map(s => s.trim()).filter(Boolean);
+      providerEdits[id].models = models;
+    });
+  });
 }
 
 async function setApiKey(id) {
-  const p = config.providers[id];
+  const p = config.providers[id] || allProviders[id];
   if (!p) return;
   const envName = p.apiKeyEnv || `${id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_API_KEY`;
   const current = providersCache[id]?.apiKey || '';
@@ -224,17 +243,7 @@ async function setApiKey(id) {
   renderProviders();
 }
 
-function renderOpenCode() {
-  const el = document.getElementById('opencode-table');
-  const entries = Object.entries(openCodeProviders);
-  if (!entries.length) { el.innerHTML = '<tr><td colspan="4" class="empty">None imported</td></tr>'; return; }
-  el.innerHTML = entries.map(([id, p]) => `<tr>
-    <td><strong>${esc(id)}</strong></td>
-    <td style="font-size:12px;color:#8b949e">${esc(p.baseURL || '-')}</td>
-    <td>${Object.keys(p.models || {}).map(m => `<span class="tag model">${esc(m)}</span>`).join('')}</td>
-    <td style="font-size:12px;color:#8b949e">${esc(p.apiKeyEnv || '-')}</td>
-  </tr>`).join('');
-}
+
 
 async function addProvider() {
   const id = document.getElementById('new-provider-id').value.trim();
@@ -247,10 +256,10 @@ async function addProvider() {
   const models = modelsText ? Object.fromEntries(modelsText.split('\n').map(s => s.trim()).filter(Boolean).map(m => [m, {}])) : {};
 
   if (!config.providers) config.providers = {};
-  if (config.providers[id]) return toast(`Provider "${id}" already exists`, 'error');
-  if (openCodeProviders[id]) return toast(`Provider "${id}" is imported from OpenCode. Override it in custom.json instead.`, 'error');
+  if (config.providers[id] && !config.providers[id]._exclude) return toast(`Provider "${id}" already exists in config`, 'error');
 
   config.providers[id] = { baseURL: url, apiKeyEnv: `${id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_API_KEY`, models };
+  allProviders[id] = { baseURL: url, apiKeyEnv: `${id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_API_KEY`, models, _origin: 'custom' };
   providersCache[id] = { baseURL: url, apiKey: key, models: Object.keys(models) };
 
   document.getElementById('new-provider-id').value = '';
@@ -262,9 +271,16 @@ async function addProvider() {
   toast(`Provider "${id}" added`, 'success');
 }
 
-function deleteProvider(id) {
-  delete config.providers[id];
-  // also remove any mappings using this provider
+function deleteProvider(id, origin) {
+  if (!confirm(`Delete provider "${id}"?\n\n${origin === 'opencode' ? 'It will be excluded from auto-import and can be re-enabled by removing the exclusion.' : 'This removes it from your custom config.'}`)) return;
+  if (origin === 'opencode' || origin === 'default') {
+    if (!config.providers) config.providers = {};
+    config.providers[id] = { _exclude: true };
+  } else {
+    delete config.providers[id];
+  }
+  delete providerEdits[id];
+  delete allProviders[id];
   if (config.models) {
     for (const [name, m] of Object.entries(config.models)) {
       if (m.provider === id) delete config.models[name];
@@ -272,7 +288,12 @@ function deleteProvider(id) {
   }
   renderProviders();
   renderMappings();
-  toast(`Provider "${id}" removed`, 'info');
+  persistConfig({ skipDomCollect: true }).then(() => {
+    toast(`Provider "${id}" removed`, 'info');
+  }).catch(e => {
+    toast('Delete failed: ' + e.message, 'error');
+    loadConfig();
+  });
 }
 
 async function testConnection() {
@@ -308,7 +329,7 @@ async function testConnection() {
 // ── MODEL MAPPINGS ──
 
 function getAllProviders() {
-  const all = { ...openCodeProviders, ...(config.providers || {}) };
+  const all = { ...allProviders };
   for (const [id, p] of Object.entries(all)) {
     if (!providersCache[id]) providersCache[id] = { baseURL: p.baseURL, apiKey: '', models: Object.keys(p.models || {}) };
   }
@@ -322,13 +343,20 @@ function getModelsForProvider(providerId) {
   return Object.keys(p.models || {});
 }
 
+function isActiveModelEntry(entry) {
+  return entry && !entry._delete && !entry._deleted;
+}
+
+function isCustomMapping(name) {
+  return isActiveModelEntry(config.models?.[name]);
+}
+
 function renderMappings() {
   const el = document.getElementById('mappings-container');
   const all = getAllProviders();
   const providerIds = Object.keys(all);
-  const customKeys = new Set(Object.keys(config.models || {}));
   const display = Object.fromEntries(
-    Object.entries(mergedModels || {}).filter(([_, v]) => !v._delete && !v._deleted)
+    Object.entries(mergedModels || {}).filter(([_, v]) => isActiveModelEntry(v))
   );
 
   if (!providerIds.length) {
@@ -343,15 +371,14 @@ function renderMappings() {
   }
 
   el.innerHTML = entries.map(([name, m]) => {
-    const isCustom = customKeys.has(name);
-    return buildMappingRow(name, m, providerIds, isCustom);
+    return buildMappingRow(name, m, providerIds, isCustomMapping(name));
   }).join('');
   attachMappingEvents(providerIds);
 }
 
 function buildMappingRow(name, m, providerIds, isCustom) {
   const models = getModelsForProvider(m.provider);
-  const editable = isCustom !== false;
+  const editable = !!isCustom;
   const readOnlyAttr = editable ? '' : ' disabled';
   return `<div class="mapping-row" data-name="${esc(name)}" data-editable="${editable}">
     <div class="form-group">
@@ -367,9 +394,8 @@ function buildMappingRow(name, m, providerIds, isCustom) {
       <input class="map-name" value="${esc(name)}" placeholder="claude-sonnet-xxx"${readOnlyAttr}>
       <span class="hint map-error" style="color:#f85149;display:none"></span>
     </div>
-    ${editable
-      ? `<button class="btn btn-sm danger" onclick="deleteMapping('${esc(name)}')">✕</button>`
-      : `<button class="btn btn-sm danger" onclick="deleteDefaultMapping('${esc(name)}')" title="Hide this default mapping">✕</button><span style="font-size:11px;color:#484f58;align-self:center;margin-left:4px">default</span>`}
+    <button class="btn btn-sm danger" onclick="hardDeleteMapping('${esc(name)}')" title="Permanently delete and save">Hard Delete</button>
+    ${!editable ? '<span style="font-size:11px;color:#484f58;align-self:center">default</span>' : ''}
   </div>`;
 }
 
@@ -391,8 +417,9 @@ function attachMappingEvents(providerIds) {
       const errors = [];
       if (!val.startsWith('claude-') && !val.startsWith('anthropic/')) errors.push('Must start with claude- or anthropic/');
       if (val && val !== oldName) {
-        const others = Object.keys(config.models || {}).filter(k => k !== oldName);
-        if (others.includes(val)) errors.push('Must be unique');
+        const others = Object.keys(config.models || {}).filter(k => k !== oldName && isActiveModelEntry(config.models[k]));
+        const mergedOthers = Object.keys(mergedModels || {}).filter(k => k !== oldName && isActiveModelEntry(mergedModels[k]));
+        if (others.includes(val) || mergedOthers.includes(val)) errors.push('Must be unique');
       }
       if (errors.length) {
         errEl.textContent = errors.join('; '); errEl.style.display = 'block'; nameInput.style.borderColor = '#f85149';
@@ -411,65 +438,99 @@ function addMappingRow() {
   const firstProvider = providerIds[0];
   const firstModels = getModelsForProvider(firstProvider);
   const name = `claude-${firstProvider}`;
-  const uniqName = name;
   let counter = 1;
-  let finalName = uniqName;
-  while (config.models && config.models[finalName]) finalName = `${name}-${counter++}`;
+  let finalName = name;
+  while (isActiveModelEntry(config.models?.[finalName]) || mergedModels[finalName]) {
+    finalName = `${name}-${counter++}`;
+  }
 
   if (!config.models) config.models = {};
   config.models[finalName] = { provider: firstProvider, upstreamModel: firstModels[0] || '' };
   mergedModels[finalName] = config.models[finalName];
   renderMappings();
-  toast(`Mapping "${finalName}" added`, 'success');
+  toast(`Mapping "${finalName}" added — click Save Config to persist`, 'success');
 }
 
-function deleteMapping(name) {
-  if (config.models) delete config.models[name];
-  delete mergedModels[name];
-  renderMappings();
-  toast(`Mapping "${name}" removed`, 'info');
-}
+async function hardDeleteMapping(name) {
+  if (!confirm(`Hard delete "${name}"?\n\nThis removes it from config immediately and cannot be undone from the UI.`)) return;
 
-function deleteDefaultMapping(name) {
-  if (!config.models) config.models = {};
-  config.models[name] = { _delete: true };
+  const custom = isCustomMapping(name);
+
+  // Keep unsaved edits on other rows, then delete this mapping
+  config.models = collectModelsFromDom();
+  if (custom) {
+    delete config.models[name];
+  } else {
+    config.models[name] = { _delete: true };
+  }
   delete mergedModels[name];
   renderMappings();
-  toast(`Default mapping "${name}" hidden. Save to persist.`, 'info');
+
+  try {
+    await persistConfig({ skipDomCollect: true });
+    toast(`Hard deleted "${name}"`, 'success');
+  } catch (e) {
+    toast('Hard delete failed: ' + e.message, 'error');
+    await loadConfig();
+  }
 }
 
 // ── SAVE ──
 
-async function saveConfig() {
-  // collect current mapping values from DOM (editable rows only)
+function collectModelsFromDom() {
+  const tombstones = {};
+  for (const [k, v] of Object.entries(config.models || {})) {
+    if (v && (v._delete || v._deleted)) tombstones[k] = { _delete: true };
+  }
+
+  const active = {};
   document.querySelectorAll('.mapping-row[data-editable="true"]').forEach(row => {
     const oldName = row.dataset.name;
     const provider = row.querySelector('.map-provider').value;
     const model = row.querySelector('.map-model').value;
     const name = row.querySelector('.map-name').value.trim();
     if (oldName !== name) {
-      delete config.models[oldName];
-      delete mergedModels[oldName];
+      delete tombstones[oldName];
       row.dataset.name = name;
     }
     if (name) {
-      const entry = { provider, upstreamModel: model };
-      config.models[name] = entry;
-      mergedModels[name] = entry;
+      delete tombstones[name];
+      active[name] = { provider, upstreamModel: model };
     }
   });
 
-  // validate
-  const names = Object.keys(config.models || {});
-  const dupes = names.filter((n, i) => names.indexOf(n) !== i);
-  if (dupes.length) return toast(`Duplicate model IDs: ${dupes.join(', ')}`, 'error');
+  return { ...tombstones, ...active };
+}
 
-  const invalid = names.filter(n => !n.startsWith('claude-') && !n.startsWith('anthropic/'));
-  if (invalid.length) return toast(`Invalid names (must start with claude- or anthropic/): ${invalid.join(', ')}`, 'error');
+async function persistConfig({ skipDomCollect = false } = {}) {
+  if (!skipDomCollect) {
+    config.models = collectModelsFromDom();
+  }
 
-  // collect API keys for .env
+  // Apply provider edits to config.providers
+  for (const [id, edit] of Object.entries(providerEdits)) {
+    if (!config.providers[id] || config.providers[id]._exclude) config.providers[id] = {};
+    const p = config.providers[id];
+    if (edit.baseURL !== undefined) p.baseURL = edit.baseURL;
+    if (edit.models !== undefined) {
+      p.models = Object.fromEntries(edit.models.map(m => [m, {}]));
+    }
+    if (!p.apiKeyEnv) {
+      p.apiKeyEnv = `${id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_API_KEY`;
+    }
+  }
+  providerEdits = {};
+
+  const activeNames = Object.keys(config.models || {}).filter(n => isActiveModelEntry(config.models[n]));
+  const dupes = activeNames.filter((n, i) => activeNames.indexOf(n) !== i);
+  if (dupes.length) throw new Error(`Duplicate model IDs: ${dupes.join(', ')}`);
+
+  const invalid = activeNames.filter(n => !n.startsWith('claude-') && !n.startsWith('anthropic/'));
+  if (invalid.length) throw new Error(`Invalid names (must start with claude- or anthropic/): ${invalid.join(', ')}`);
+
   const envKeys = {};
   for (const [id, p] of Object.entries(config.providers || {})) {
+    if (p._exclude) continue;
     const cached = providersCache[id];
     if (cached && cached.apiKey) {
       const envName = p.apiKeyEnv || `${id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_API_KEY`;
@@ -477,15 +538,34 @@ async function saveConfig() {
     }
   }
 
+  const r = await api('PUT', '/api/config', { config, envKeys });
+  if (r.hasKeys) hasKeys = r.hasKeys;
+  // Keep local mergedModels in sync with what we just saved
+  for (const [k, v] of Object.entries(config.models || {})) {
+    if (isActiveModelEntry(v)) mergedModels[k] = v;
+    else delete mergedModels[k];
+  }
+  return r;
+}
+
+async function saveConfig() {
   try {
     const statusEl = document.getElementById('save-status');
     statusEl.innerHTML = '<span class="spinner"></span> saving...';
-    const r = await api('PUT', '/api/config', { config, envKeys });
+    const result = await persistConfig();
+    if (result && result.hasKeys) hasKeys = result.hasKeys;
+    // reload all providers after save
+    const data = await api('GET', '/api/config');
+    allProviders = data.allProviders || {};
+    hasKeys = data.hasKeys || {};
     statusEl.textContent = 'Saved ✓';
-    if (r.hasKeys) hasKeys = r.hasKeys;
     renderProviders();
+    renderMappings();
     toast('Config saved and applied live!', 'success');
-  } catch (e) { toast('Save failed: ' + e.message, 'error'); }
+  } catch (e) {
+    document.getElementById('save-status').textContent = '';
+    toast('Save failed: ' + e.message, 'error');
+  }
 }
 
 function esc(s) { if (typeof s !== 'string') return s; return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }

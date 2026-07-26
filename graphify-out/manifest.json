@@ -1,0 +1,57 @@
+{
+  "config/default.json": {
+    "mtime": 1784647124.839037,
+    "ast_hash": "80a8de8a8ce4652212349ff6d004a449",
+    "semantic_hash": ""
+  },
+  "package.json": {
+    "mtime": 1784570098.0592964,
+    "ast_hash": "4571ac84369878f15fd0829ccf662448",
+    "semantic_hash": ""
+  },
+  "scripts/start.sh": {
+    "mtime": 1784570098.0592964,
+    "ast_hash": "415c405d91918ac6fe7dc6ae6de8d9f8",
+    "semantic_hash": ""
+  },
+  "scripts/status.sh": {
+    "mtime": 1784570098.0599425,
+    "ast_hash": "318f915fa0746e12591e32e9ccd5e9e8",
+    "semantic_hash": ""
+  },
+  "scripts/stop.sh": {
+    "mtime": 1784570098.0599425,
+    "ast_hash": "548f50b5c532b5bec7470de335944cc4",
+    "semantic_hash": ""
+  },
+  "src/anthropic.js": {
+    "mtime": 1784570098.0599425,
+    "ast_hash": "1579969b46bffdaee8099c20bfdda3df",
+    "semantic_hash": ""
+  },
+  "src/config.js": {
+    "mtime": 1784570098.0600579,
+    "ast_hash": "90868a3b6dc363c707fbbb87cda8c1f8",
+    "semantic_hash": ""
+  },
+  "src/providers.js": {
+    "mtime": 1784647125.8696723,
+    "ast_hash": "163f63f0a4fae1b3c756ae2b18804685",
+    "semantic_hash": ""
+  },
+  "src/proxy.js": {
+    "mtime": 1784570098.0600579,
+    "ast_hash": "9599578632be30d68b849471d8934645",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1784570098.0592964,
+    "ast_hash": "afa4120780fc51fff63535b82881be0e",
+    "semantic_hash": ""
+  },
+  "public/admin.html": {
+    "mtime": 1784647708.9943602,
+    "ast_hash": "f302634662632a5d265eb8e8c0aaafe6",
+    "semantic_hash": ""
+  }
+}

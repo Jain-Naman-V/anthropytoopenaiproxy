@@ -248,21 +248,28 @@ function serveAdmin(res) {
 
 function getConfigApi(res) {
   const customRaw = readJson(CUSTOM_JSON_PATH);
+  const { defaultConfig } = require('./config');
   const providers = configuredProviders();
-  const openCodeProviders = {};
+
+  const allProviders = {};
   for (const [id, p] of Object.entries(providers)) {
-    if (!customRaw.providers?.[id]) {
-      openCodeProviders[id] = { baseURL: p.baseURL, models: p.models, apiKeyEnv: p.apiKeyEnv };
-    }
+    const inCustom = !!customRaw.providers?.[id] && !customRaw.providers?.[id]._exclude;
+    const inDefault = !inCustom && !!defaultConfig.providers?.[id];
+    const isOpenCode = !inCustom && !inDefault;
+    allProviders[id] = {
+      baseURL: p.baseURL,
+      apiKeyEnv: p.apiKeyEnv,
+      models: p.models,
+      _origin: isOpenCode ? 'opencode' : (inDefault ? 'default' : 'custom'),
+    };
   }
-  // include merged model mappings (default + custom), exclude deleted
+
   const { config: mergedConfig } = require('./config');
   const mergedModels = Object.fromEntries(
     Object.entries({ ...(mergedConfig.models || {}), ...(customRaw.models || {}) })
       .filter(([_, v]) => !v._delete && !v._deleted)
   );
 
-  // report which env keys are actually set (without exposing values)
   const env = fs.readFileSync(ENV_PATH, 'utf8');
   const envVars = {};
   for (const line of env.split('\n')) {
@@ -277,8 +284,8 @@ function getConfigApi(res) {
 
   jsonResponse(res, 200, {
     config: customRaw,
+    allProviders,
     mergedModels,
-    openCodeProviders,
     hasKeys,
     defaultModel: defaultModel(),
     smallModel: smallModel(),

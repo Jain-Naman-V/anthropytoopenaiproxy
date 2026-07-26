@@ -1,67 +1,23 @@
 {
   "source": "forge-proxy default config",
-  "defaultModel": "claude-sonnet",
-  "smallModel": "claude-haiku",
   "includeOpenCode": true,
   "keyStrategy": "round_robin",
   "providers": {
     "openai": {
       "baseURL": "https://api.openai.com/v1",
       "apiKeyEnv": "OPENAI_API_KEY",
-      "models": {
-        "gpt-4o": {},
-        "gpt-4o-mini": {},
-        "gpt-4-turbo": {},
-        "o1": {},
-        "o1-mini": {},
-        "o3-mini": {}
-      }
+      "models": {}
     },
     "groq": {
       "baseURL": "https://api.groq.com/openai/v1",
       "apiKeyEnv": "GROQ_API_KEY",
-      "models": {
-        "deepseek-r1-distill-llama-70b": {},
-        "llama-4-scout-17b-16e-instruct": {},
-        "llama-4-maverick-17b-128e-instruct": {},
-        "mixtral-8x7b-32768": {},
-        "gemma2-9b-it": {}
-      }
+      "models": {}
     },
     "zenmux": {
       "baseURL": "https://zenmux.ai/api/v1",
       "apiKeyEnv": "ZENMUX_API_KEY",
-      "models": {
-        "moonshotai/kimi-k3-free": {},
-        "stepfun/step-3.7-flash-free": {},
-        "z-ai/glm-4.7-flash-free": {},
-        "z-ai/glm-4.6v-flash-free": {},
-        "deepseek/deepseek-v4-flash": {},
-        "qwen/qwen3.5-flash": {},
-        "meta/llama-4-scout-17b-16e-instruct": {}
-      }
+      "models": {}
     }
   },
-  "models": {
-    "claude-sonnet": {
-      "provider": "mistral",
-      "upstreamModel": "mistral-large-latest"
-    },
-    "claude-haiku": {
-      "provider": "mistral",
-      "upstreamModel": "mistral-small-latest"
-    },
-    "claude-opus": {
-      "provider": "mistral",
-      "upstreamModel": "mistral-medium-latest"
-    },
-    "claude-sonnet-gpt4o": {
-      "provider": "openai",
-      "upstreamModel": "gpt-4o"
-    },
-    "claude-sonnet-groq": {
-      "provider": "groq",
-      "upstreamModel": "llama-4-scout-17b-16e-instruct"
-    }
-  }
+  "models": {}
 }
