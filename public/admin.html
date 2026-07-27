@@ -88,6 +88,16 @@ tr:hover td { background: #0d1117; }
           <input id="new-provider-url" placeholder="https://api.openai.com/v1">
         </div>
         <div class="form-group">
+          <label>API Type</label>
+          <select id="new-provider-type" style="background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:8px 12px;color:#e6edf3;font-size:13px;font-family:inherit">
+            <option value="openai">OpenAI Compatible</option>
+            <option value="anthropic">Anthropic Native</option>
+          </select>
+          <span class="hint">How the upstream API speaks.</span>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
           <label>API Key</label>
           <input id="new-provider-key" type="password" placeholder="sk-...">
           <span class="hint">Stored in .env, not in config JSON.</span>
@@ -190,15 +200,17 @@ function renderProviders() {
     el.innerHTML = '<div class="empty"><p>No providers available</p></div>';
     return;
   }
-  el.innerHTML = `<table><thead><tr><th>Provider</th><th>Base URL</th><th>Models</th><th>Key</th><th></th></tr></thead><tbody>
+  el.innerHTML = `<table><thead><tr><th>Provider</th><th>Type</th><th>Base URL</th><th>Models</th><th>Key</th><th></th></tr></thead><tbody>
     ${entries.map(([id, p]) => {
       const hasKey = hasKeys[id];
       const edit = providerEdits[id] || {};
       const displayURL = edit.baseURL !== undefined ? edit.baseURL : (p.baseURL || '');
       const displayModels = edit.models !== undefined ? edit.models : Object.keys(p.models || {});
+      const displayType = edit.type !== undefined ? edit.type : (p.type || 'openai');
       return `<tr>
       <td><strong>${esc(id)}</strong> ${originLabel(p._origin)}</td>
-      <td><input class="provider-url" data-id="${esc(id)}" value="${esc(displayURL)}" style="background:#0d1117;border:1px solid #30363d;border-radius:4px;padding:4px 8px;color:#e6edf3;font-size:12px;width:100%;min-width:200px"></td>
+      <td><select class="provider-type" data-id="${esc(id)}" style="background:#0d1117;border:1px solid #30363d;border-radius:4px;padding:4px 6px;color:#e6edf3;font-size:12px"><option value="openai" ${displayType==='openai'?'selected':''}>OpenAI</option><option value="anthropic" ${displayType==='anthropic'?'selected':''}>Anthropic</option></select></td>
+      <td><input class="provider-url" data-id="${esc(id)}" value="${esc(displayURL)}" style="background:#0d1117;border:1px solid #30363d;border-radius:4px;padding:4px 8px;color:#e6edf3;font-size:12px;width:100%;min-width:180px"></td>
       <td><textarea class="provider-models" data-id="${esc(id)}" rows="2" style="background:#0d1117;border:1px solid #30363d;border-radius:4px;padding:4px 8px;color:#e6edf3;font-size:11px;width:100%;min-width:120px;resize:vertical;font-family:monospace">${esc(displayModels.join('\n'))}</textarea></td>
       <td style="white-space:nowrap"><span class="badge ${hasKey ? 'on' : 'off'}" style="cursor:pointer" onclick="setApiKey('${esc(id)}')">${hasKey ? '✓ set' : '✗ missing'}</span></td>
       <td style="white-space:nowrap">
@@ -208,6 +220,13 @@ function renderProviders() {
     }).join('')}
   </tbody></table>`;
   // attach change listeners
+  document.querySelectorAll('.provider-type').forEach(sel => {
+    sel.addEventListener('change', () => {
+      const id = sel.dataset.id;
+      if (!providerEdits[id]) providerEdits[id] = {};
+      providerEdits[id].type = sel.value;
+    });
+  });
   document.querySelectorAll('.provider-url').forEach(inp => {
     inp.addEventListener('input', () => {
       const id = inp.dataset.id;
@@ -248,6 +267,7 @@ async function setApiKey(id) {
 async function addProvider() {
   const id = document.getElementById('new-provider-id').value.trim();
   const url = document.getElementById('new-provider-url').value.trim();
+  const type = document.getElementById('new-provider-type').value;
   const key = document.getElementById('new-provider-key').value.trim();
   const modelsText = document.getElementById('new-provider-models').value.trim();
 
@@ -258,12 +278,13 @@ async function addProvider() {
   if (!config.providers) config.providers = {};
   if (config.providers[id] && !config.providers[id]._exclude) return toast(`Provider "${id}" already exists in config`, 'error');
 
-  config.providers[id] = { baseURL: url, apiKeyEnv: `${id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_API_KEY`, models };
-  allProviders[id] = { baseURL: url, apiKeyEnv: `${id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_API_KEY`, models, _origin: 'custom' };
+  config.providers[id] = { baseURL: url, type, apiKeyEnv: `${id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_API_KEY`, models };
+  allProviders[id] = { baseURL: url, type, apiKeyEnv: `${id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_API_KEY`, models, _origin: 'custom' };
   providersCache[id] = { baseURL: url, apiKey: key, models: Object.keys(models) };
 
   document.getElementById('new-provider-id').value = '';
   document.getElementById('new-provider-url').value = '';
+  document.getElementById('new-provider-type').value = 'openai';
   document.getElementById('new-provider-key').value = '';
   document.getElementById('new-provider-models').value = '';
   renderProviders();
@@ -512,6 +533,7 @@ async function persistConfig({ skipDomCollect = false } = {}) {
     if (!config.providers[id] || config.providers[id]._exclude) config.providers[id] = {};
     const p = config.providers[id];
     if (edit.baseURL !== undefined) p.baseURL = edit.baseURL;
+    if (edit.type !== undefined) p.type = edit.type;
     if (edit.models !== undefined) {
       p.models = Object.fromEntries(edit.models.map(m => [m, {}]));
     }

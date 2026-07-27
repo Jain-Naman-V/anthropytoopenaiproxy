@@ -133,6 +133,7 @@ function resolveUpstream(model) {
       baseURL: String(baseURL).replace(/\/+$/, ''),
       apiKey: pickApiKey(providerId, upstreamModel, apiKeys),
       apiKeyCount: apiKeys.length,
+      type: provider.type || 'openai',
     };
   }
 
@@ -158,6 +159,7 @@ function resolveUpstream(model) {
     baseURL: String(baseURL).replace(/\/+$/, ''),
     apiKey: pickApiKey(providerId, upstreamModel, apiKeys),
     apiKeyCount: apiKeys.length,
+    type: provider?.type || 'openai',
   };
 }
 

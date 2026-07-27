@@ -162,12 +162,79 @@ function streamOpenAIToAnthropic(upstreamRes, clientRes, requestedModel) {
   });
 }
 
+function callAnthropicNative(res, body, requestedModel, upstream) {
+  let payload;
+  try { payload = JSON.parse(body); }
+  catch { return anthropicError(res, 400, 'Invalid JSON', 'invalid_request_error'); }
+
+  payload.model = upstream.upstreamModel;
+  const out = JSON.stringify(payload);
+
+  const base = upstream.baseURL.replace(/\/+$/, '');
+  const apiBase = base.endsWith('/v1') ? base : `${base}/v1`;
+  const url = new URL(`${apiBase}/messages`);
+  const transport = url.protocol === 'http:' ? http : https;
+
+  const headers = {
+    'content-type': 'application/json',
+    'content-length': Buffer.byteLength(out),
+    'x-api-key': upstream.apiKey,
+    'anthropic-version': '2023-06-01',
+    'accept-encoding': 'identity',
+  };
+
+  console.log('\n=== ANTHROPIC-NATIVE REQUEST ===');
+  console.log('  model:', requestedModel, '→', upstream.upstreamModel);
+  console.log('  endpoint:', `${url.host}${url.pathname}`);
+
+  const req = transport.request({
+    hostname: url.hostname,
+    port: url.port || (url.protocol === 'http:' ? 80 : 443),
+    path: `${url.pathname}${url.search}`,
+    method: 'POST',
+    headers,
+  }, upstreamRes => {
+    if (payload.stream && upstreamRes.statusCode < 400) {
+      res.writeHead(upstreamRes.statusCode, {
+        'content-type': 'text/event-stream',
+        'cache-control': 'no-cache',
+        connection: 'keep-alive',
+      });
+      upstreamRes.pipe(res);
+      return;
+    }
+
+    const chunks = [];
+    upstreamRes.on('data', c => chunks.push(c));
+    upstreamRes.on('end', () => {
+      const buf = Buffer.concat(chunks);
+      if (upstreamRes.statusCode >= 400) {
+        res.writeHead(upstreamRes.statusCode, { 'content-type': 'application/json', 'content-length': buf.length });
+        return res.end(buf);
+      }
+      res.writeHead(upstreamRes.statusCode, {
+        'content-type': 'application/json',
+        'content-length': buf.length,
+      });
+      res.end(buf);
+    });
+  });
+
+  req.on('error', e => anthropicError(res, 502, e.message));
+  req.write(out);
+  req.end();
+}
+
 function callOpenAICompatible(req, res, body) {
   let anthropicPayload;
   try { anthropicPayload = JSON.parse(body || '{}'); }
   catch { return anthropicError(res, 400, 'Invalid JSON request body', 'invalid_request_error'); }
 
   const { model: requestedModel, upstream, payload } = toOpenAIPayload(anthropicPayload);
+
+  if (upstream.type === 'anthropic') {
+    return callAnthropicNative(res, body, requestedModel, upstream);
+  }
 
   if (!upstream.baseURL) {
     return anthropicError(res, 400,
@@ -260,6 +327,7 @@ function getConfigApi(res) {
       baseURL: p.baseURL,
       apiKeyEnv: p.apiKeyEnv,
       models: p.models,
+      type: p.type || 'openai',
       _origin: isOpenCode ? 'opencode' : (inDefault ? 'default' : 'custom'),
     };
   }
